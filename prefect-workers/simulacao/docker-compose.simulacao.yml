@@ -1,0 +1,10 @@
+# SIMULAÇÃO CONTROLADA — não usar em produção.
+# Monta simulacao/carteira-simulacao.csv por cima da carteira oficial dentro dos workers,
+# sem alterar código nem a imagem. Uso:
+#   docker compose -f docker-compose.worker.yml -f simulacao/docker-compose.simulacao.yml up -d --scale prefect-worker=3
+# Para voltar ao normal:
+#   docker compose -f docker-compose.worker.yml up -d --scale prefect-worker=3
+services:
+  prefect-worker:
+    volumes:
+      - ./simulacao/carteira-simulacao.csv:/opt/prefect/carteira.csv:ro

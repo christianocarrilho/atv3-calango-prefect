@@ -1,11 +1,11 @@
 import csv
-import json
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import requests
+from banco import gravar_coleta
 from prefect import flow, task
 from prefect.blocks.system import Secret
 from prefect.runtime import flow_run
@@ -64,6 +64,8 @@ def buscar_clima(municipio, latitude, longitude, data):
         "acumulado_mm": round(sum(chuva[:30]), 2),
         "previsao_mm": round(sum(chuva[30:]), 2),
         "situacao": "suspeito" if diferenca > 3 else "normal",
+        # Série dia a dia que originou os totais: prova em caso de contestação.
+        "chuva_diaria_mm": dict(zip(diaria["time"], chuva)),
     }
 
 
@@ -84,18 +86,19 @@ def coleta():
         if tarefa.state.is_completed():
             resultados[nome] = tarefa.result()
         else:
-            resultados[nome] = {"situacao": "falha"}
+            resultados[nome] = {"situacao": "falha", "erro": tarefa.state.message}
             falhas += 1
 
     for status in ("suspeito", "falha"):
         nomes = [n for n, r in resultados.items() if r["situacao"] == status]
         print(f"Municípios ({status}): {nomes}")
 
-    pasta = BASE / "dados" / str(data) / flow_run.id
-    pasta.mkdir(parents=True, exist_ok=True)
-    (pasta / "coleta.json").write_text(
-        json.dumps(resultados, ensure_ascii=False, indent=2)
+    # Grava antes de decidir o estado: coletas com falha também ficam registradas.
+    concluida = falhas <= len(cidades) * 0.20
+    gravar_coleta(flow_run.id, data, resultados, falhas, concluida)
+    print(
+        f"{falhas} falhas em {len(cidades)} municípios. "
+        f"Gravado no banco calango: coleta_id={flow_run.id}, data={data}"
     )
-    print(f"{falhas} falhas em {len(cidades)} municípios. Dados em {pasta}")
-    if falhas > len(cidades) * 0.20:
+    if not concluida:
         raise RuntimeError("Mais de 20% dos municípios falharam")

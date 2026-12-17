@@ -1,0 +1,32 @@
+<!DOCTYPE html><html><body style="background:#fff;margin:20px">
+<pre class="mermaid">flowchart LR
+    OM[&quot;API Open-Meteo&lt;br/&gt;chuva 30 dias + previsão 7 dias&lt;br/&gt;temperatura atual&quot;]
+    OWM[&quot;API OpenWeatherMap&lt;br/&gt;temperatura atual&quot;]
+
+    subgraph WRK[&quot;prefect-workers (Docker, N réplicas, poll no work pool calango)&quot;]
+        CO[&quot;flow coleta&lt;br/&gt;1 task por município (.submit)&quot;]
+        IN[&quot;flow indenizacao&quot;]
+    end
+
+    subgraph SCH[&quot;prefect-scheduler (Docker)&quot;]
+        SRV[&quot;prefect-server&lt;br/&gt;API · UI · agenda 06:00 America/Sao_Paulo&lt;br/&gt;Automation · Secret Blocks&quot;]
+        DBP[(&quot;postgres: banco do Prefect&lt;br/&gt;deployments · runs · blocks&quot;)]
+        DBC[(&quot;postgres: banco calango&lt;br/&gt;coletas · coleta_municipios&lt;br/&gt;decisoes · view auditoria&quot;)]
+        INIT[&quot;prefect-init · calango-db-init (one-shot)&lt;br/&gt;work pool, Secret, banco e schema&quot;]
+    end
+
+    OM -- &quot;HTTP&quot; --&gt; CO
+    OWM -- &quot;HTTP (chave do Secret)&quot; --&gt; CO
+    CO -- &quot;grava medições&quot; --&gt; DBC
+    CO -. &quot;Completed: a Automation dispara&lt;br/&gt;indenizacao(coleta_id)&quot; .-&gt; SRV
+    SRV -.-&gt; IN
+    IN -- &quot;lê medições,&lt;br/&gt;grava decisões&quot; --&gt; DBC
+    SRV --- DBP
+    INIT -.-&gt; DBC
+</pre>
+<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+mermaid.initialize({startOnLoad:false});
+try { await mermaid.run(); document.body.dataset.ok='1'; }
+catch(e) { document.body.dataset.ok='erro: '+e.message; }
+</script></body></html>

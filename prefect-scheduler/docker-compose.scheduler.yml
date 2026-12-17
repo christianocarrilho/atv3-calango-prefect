@@ -1,9 +1,10 @@
 name: calango-scheduler
 # ══════════════════════════════════════════════════════════════════════════════
 # PREFECT SCHEDULER — backend completo (server + UI + API + postgres + init)
+# e o banco da aplicação (calango), no mesmo Postgres.
 #
 # Responsabilidade: orquestrar. NÃO executa código de flow.
-# Código de flow e workers ficam no repo prefect-workers.
+# Código de flow e workers ficam na pasta prefect-workers.
 #
 # Subir:
 #   docker compose -f docker-compose.scheduler.yml up -d
@@ -94,12 +95,40 @@ services:
       # Dentro do Docker, containers se comunicam pelo nome do serviço,
       # não por localhost nem pela porta mapeada no host.
       PREFECT_API_URL: "http://prefect-server:4200/api"
+      # Senha do banco calango, gravada no Secret Block calango-db.
+      CALANGO_DB_PASSWORD: ${CALANGO_DB_PASSWORD}
+    volumes:
+      - ./init:/init:ro
     # --overwrite: atualiza o pool se já existir (volume de sessão anterior).
     # || echo ...: evita que o serviço falhe e impeça o compose de continuar.
+    # blocks.py: cria ou atualiza o Secret Block calango-db.
     command: >
       bash -c "
-        prefect work-pool create calango --type process --overwrite ||
-        echo 'pool ja existe, seguindo'
+        (prefect work-pool create calango --type process --overwrite ||
+         echo 'pool ja existe, seguindo') &&
+        python /init/blocks.py
+      "
+
+  # ── BANCO CALANGO ──────────────────────────────────────────────────────────
+  # Serviço one-shot: cria o usuário e o banco "calango" no mesmo Postgres,
+  # separados das tabelas do Prefect, e aplica o schema de auditoria.
+  # Idempotente — seguro rodar a cada subida.
+  calango-db-init:
+    image: postgres:16-alpine
+    container_name: calango-db-init
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      PGHOST: postgres
+    volumes:
+      - ./init:/init:ro
+    command: >
+      sh -c "
+        PGPASSWORD=$$POSTGRES_PASSWORD psql -v ON_ERROR_STOP=1 -U $$POSTGRES_USER -d $$POSTGRES_DB -v senha=$$CALANGO_DB_PASSWORD -f /init/calango.sql &&
+        PGPASSWORD=$$CALANGO_DB_PASSWORD psql -v ON_ERROR_STOP=1 -U calango -d calango -f /init/schema.sql
       "
 
 # ── VOLUMES ────────────────────────────────────────────────────────────────

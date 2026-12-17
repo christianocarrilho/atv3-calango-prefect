@@ -1,9 +1,8 @@
 # ══════════════════════════════════════════════════════════════════════════════
-# WORKER (Parte 2) — imagem de execução dos flows.
+# WORKER — imagem de execução dos flows da Calango Agro.
 #
-# O código dos flows está DENTRO desta imagem (COPY flows/).
-# Consequência: qualquer mudança no código exige build → up → deploy.py.
-# A Parte 3 tira o código da imagem e o busca no GitHub a cada run.
+# O código dos flows e a carteira ficam DENTRO desta imagem (COPY).
+# Consequência: qualquer mudança no código ou na carteira exige build → up → deploy.py.
 # ══════════════════════════════════════════════════════════════════════════════
 
 # Mesma versão do scheduler: server e worker com versões diferentes podem

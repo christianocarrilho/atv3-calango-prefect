@@ -1,13 +1,14 @@
 # ══════════════════════════════════════════════════════════════════════════════
-# WORKERS (Parte 2): executam os flows. NÃO orquestram nem agendam.
+# WORKERS: executam os flows. NÃO orquestram nem agendam.
 # O código está dentro da imagem (ver Dockerfile.worker).
 #
-# Construir a imagem:
-#   docker compose -f docker-compose.worker.yml build
-# Registrar o deployment (roda DENTRO da imagem, para os caminhos baterem):
-#   docker compose -f docker-compose.worker.yml run --rm prefect-worker python deploy.py
-# Subir 3 workers:
-#   docker compose -f docker-compose.worker.yml up -d --scale prefect-worker=3
+# Construir a imagem e subir 3 workers:
+#   docker compose -f docker-compose.worker.yml up -d --build --scale prefect-worker=3
+# Registrar os deployments (roda DENTRO da imagem, para os caminhos baterem):
+#   docker compose -f docker-compose.worker.yml exec prefect-worker python deploy.py
+#
+# Sem volume: o resultado de cada dia vai para o banco calango, no Postgres do
+# scheduler, acessível por qualquer worker da rede (Secret Block calango-db).
 # ══════════════════════════════════════════════════════════════════════════════
 
 # Nome do projeto: os containers se chamam calango-workers-prefect-worker-1, -2, -3.
@@ -15,8 +16,6 @@ name: calango-workers
 
 services:
   prefect-worker:
-    volumes:
-      - ../dados:/opt/prefect/dados
     build:
       context: .
       dockerfile: Dockerfile.worker

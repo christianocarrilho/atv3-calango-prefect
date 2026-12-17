@@ -1,9 +1,9 @@
 import csv
-import json
 from decimal import Decimal
 from pathlib import Path
 from uuid import UUID
 
+from banco import gravar_decisoes, ler_coleta
 from prefect import flow, task
 
 BASE = Path(__file__).resolve().parents[1]
@@ -25,21 +25,24 @@ def decidir(apolice, clima):
 
 @flow(log_prints=True)
 def indenizacao(coleta_id: UUID):
-    pasta = next((BASE / "dados").glob(f"*/{coleta_id}"))
-    dados = json.loads((pasta / "coleta.json").read_text())
+    dados = ler_coleta(coleta_id)
     decisoes = []
     with (BASE / "carteira.csv").open(encoding="utf-8-sig") as arquivo:
         for apolice in csv.DictReader(arquivo):
             clima = dados[apolice["municipio"]]
             decisao, valor = decidir(apolice, clima)
-            decisoes.append({**apolice, "decisao": decisao, "indenizacao_rs": valor})
+            decisoes.append({
+                "apolice": apolice["apolice"],
+                "municipio": apolice["municipio"],
+                "decisao": decisao,
+                "indenizacao_rs": valor,
+                "dados_apolice": apolice,
+            })
 
-    (pasta / "indenizacoes.json").write_text(
-        json.dumps(decisoes, ensure_ascii=False, indent=2)
-    )
+    gravar_decisoes(coleta_id, decisoes)
     for tipo in ("indenização", "alerta", "conferência manual", "sem acionamento"):
         itens = [p for p in decisoes if p["decisao"] == tipo]
         print(f"{tipo}: {len(itens)}")
         for p in itens:
             print(f"{p['apolice']} - {p['municipio']} - R$ {p['indenizacao_rs']:.2f}")
-    print(f"Decisões em {pasta}")
+    print(f"Decisões gravadas no banco calango: coleta_id={coleta_id}")
