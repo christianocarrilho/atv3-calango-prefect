@@ -1,0 +1,25 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# WORKER (Parte 2) — imagem de execução dos flows.
+#
+# O código dos flows está DENTRO desta imagem (COPY flows/).
+# Consequência: qualquer mudança no código exige build → up → deploy.py.
+# A Parte 3 tira o código da imagem e o busca no GitHub a cada run.
+# ══════════════════════════════════════════════════════════════════════════════
+
+# Mesma versão do scheduler: server e worker com versões diferentes podem
+# ser incompatíveis.
+FROM prefecthq/prefect:3.7.6-python3.12
+
+WORKDIR /opt/prefect
+
+# Dependências antes do código, para aproveitar o cache de camadas do Docker.
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# CÓDIGO embutido na imagem. Mudou uma linha aqui? Novo build.
+COPY carteira.csv .
+COPY flows/ ./flows/
+COPY deploy.py .
+
+# O container sobe como worker escutando o pool "calango".
+CMD ["prefect", "worker", "start", "--pool", "calango"]

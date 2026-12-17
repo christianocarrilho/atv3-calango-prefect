@@ -1,0 +1,37 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# WORKERS (Parte 2): executam os flows. NÃO orquestram nem agendam.
+# O código está dentro da imagem (ver Dockerfile.worker).
+#
+# Construir a imagem:
+#   docker compose -f docker-compose.worker.yml build
+# Registrar o deployment (roda DENTRO da imagem, para os caminhos baterem):
+#   docker compose -f docker-compose.worker.yml run --rm prefect-worker python deploy.py
+# Subir 3 workers:
+#   docker compose -f docker-compose.worker.yml up -d --scale prefect-worker=3
+# ══════════════════════════════════════════════════════════════════════════════
+
+# Nome do projeto: os containers se chamam calango-workers-prefect-worker-1, -2, -3.
+name: calango-workers
+
+services:
+  prefect-worker:
+    volumes:
+      - ../dados:/opt/prefect/dados
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+
+    environment:
+      PREFECT_API_URL: http://calango-server:4200/api
+
+    # Reinicia se o worker cair, exceto quando parado manualmente.
+    restart: unless-stopped
+
+    # Sem container_name: obrigatório para o --scale criar várias réplicas.
+
+    networks: [default]
+
+networks:
+  default:
+    external: true
+    name: calango-scheduler_default
